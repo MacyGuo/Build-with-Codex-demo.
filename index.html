@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeekEase — Make Your Week Easier</title>
+<style>
+  :root{--bg:#0f1226;--card:#1a1e3a;--card2:#22274a;--text:#f2f3ff;--muted:#a7abd0;--accent:#7c6cff;--accent2:#2dd4bf;--danger:#fb7185;--border:#323763}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 20% -10%,#2b2a6b,transparent),radial-gradient(800px 400px at 90% 0%,#0f766e55,transparent),var(--bg);color:var(--text);min-height:100vh}
+  .wrap{max-width:960px;margin:0 auto;padding:36px 20px 60px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+  h1{font-size:42px;margin:0;letter-spacing:-.02em} h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);margin-top:8px;max-width:560px;line-height:1.5}
+  .stats{display:flex;gap:12px}.stat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 18px;text-align:center;min-width:96px}
+  .stat b{font-size:26px;display:block}.stat small{color:var(--muted)}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:20px;margin-top:24px;box-shadow:0 20px 50px #0006}
+  form{display:grid;grid-template-columns:1fr 150px 150px auto;gap:10px}
+  @media(max-width:760px){form{grid-template-columns:1fr 1fr} }
+  input,select{background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:12px 14px;font-size:15px;width:100%}
+  button{background:linear-gradient(90deg,var(--accent),#5b8cff);color:#fff;border:0;border-radius:12px;padding:12px 20px;font-weight:700;cursor:pointer}
+  button:hover{filter:brightness(1.12)} .ghost{background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 12px}
+  #error{display:none;margin-top:12px;background:#fb718522;border:1px solid var(--danger);color:#fecdd3;padding:10px 14px;border-radius:12px}
+  .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:20px}
+  .day{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px}
+  .day h3{margin:0 0 4px}.day .hint{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .empty{border:1.5px dashed var(--border);border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-size:14px}
+  .task{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .task.done .title{text-decoration:line-through;color:var(--muted)}
+  .title{flex:1;line-height:1.35}.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#7c6cff33;color:#c4b5fd;white-space:nowrap}
+  .del{background:none;color:var(--danger);padding:2px 6px}
+  .bar{height:10px;background:var(--card2);border-radius:999px;overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .4s}
+  footer{color:var(--muted);text-align:center;margin-top:28px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Week<span>Ease</span></h1><p class="sub">One small annoyance, fixed: stop re-deciding your week every morning. Drop each task on its day, tick it off, and let the week run itself.</p></div>
+    <div class="stats"><div class="stat"><b id="total">0</b><small>tasks</small></div><div class="stat"><b id="done">0</b><small>done</small></div><div class="stat"><b id="pct">0%</b><small>week eased</small></div></div>
+  </header>
+
+  <section class="panel" aria-label="Add a task">
+    <form id="addForm" novalidate>
+      <input id="title" type="text" placeholder="e.g. Book gym slot, pay electricity bill…" maxlength="120" aria-label="Task title">
+      <select id="day" aria-label="Day"><option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option></select>
+      <select id="cat" aria-label="Category"><option>Work</option><option>Health</option><option>Home</option><option>Study</option><option>Money</option><option>Fun</option></select>
+      <button type="submit">Add to week</button>
+    </form>
+    <div id="error" role="alert"></div>
+    <div class="bar" aria-hidden="true"><i id="barFill" style="width:0%"></i></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap;gap:10px">
+      <span style="color:var(--muted);font-size:14px">Data is saved in your browser (localStorage) — refresh and it stays.</span>
+      <span><button class="ghost" id="seedBtn" type="button">Load sample week</button> <button class="ghost" id="clearBtn" type="button">Clear done</button></span>
+    </div>
+  </section>
+
+  <main class="days" id="days"></main>
+  <footer>Built with Codex for the GeeksforGeeks × OpenAI “Build with Codex” workshop — theme: make your own week easier.</footer>
+</div>
+<script>
+const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const KEY="weekease.tasks.v1";
+let tasks=[];
+try{ tasks=JSON.parse(localStorage.getItem(KEY))||[]; if(!Array.isArray(tasks)) tasks=[]; }
+catch(e){ tasks=[]; }
+const $=id=>document.getElementById(id);
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(tasks));}catch(e){showError("Could not save — browser storage is unavailable or full.");} }
+function showError(msg){ const el=$("error"); el.textContent=msg; el.style.display=msg?"block":"none"; }
+function render(){
+  const wrap=$("days"); wrap.innerHTML="";
+  DAYS.forEach(day=>{
+    const list=tasks.filter(t=>t.day===day);
+    const sec=document.createElement("section"); sec.className="day";
+    sec.innerHTML=`<h3>${day}</h3><div class="hint">${list.length?list.filter(t=>t.done).length+" of "+list.length+" done":"Nothing planned yet"}</div>`;
+    if(!list.length){ const e=document.createElement("div"); e.className="empty"; e.textContent="☀️ Clear day — add one small thing above."; sec.appendChild(e); }
+    list.forEach(t=>{
+      const row=document.createElement("div"); row.className="task"+(t.done?" done":"");
+      const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=t.done; cb.style.width="auto"; cb.setAttribute("aria-label","Mark done");
+      cb.onchange=()=>{t.done=cb.checked; save(); render();};
+      const title=document.createElement("span"); title.className="title"; title.textContent=t.title;
+      const tag=document.createElement("span"); tag.className="tag"; tag.textContent=t.cat;
+      const del=document.createElement("button"); del.className="del"; del.textContent="✕"; del.title="Delete";
+      del.onclick=()=>{tasks=tasks.filter(x=>x.id!==t.id); save(); render();};
+      row.append(cb,title,tag,del); sec.appendChild(row);
+    });
+    wrap.appendChild(sec);
+  });
+  const done=tasks.filter(t=>t.done).length;
+  $("total").textContent=tasks.length; $("done").textContent=done;
+  const pct=tasks.length?Math.round(done/tasks.length*100):0;
+  $("pct").textContent=pct+"%"; $("barFill").style.width=pct+"%";
+}
+$("addForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const title=$("title").value.trim();
+  if(!title){ showError("Please type a task first — e.g. “Water the plants”."); $("title").focus(); return; }
+  if(title.length<3){ showError("That looks too short to be a task. Add a few more characters."); return; }
+  showError("");
+  tasks.push({id:Date.now()+Math.random(),title,day:$("day").value,cat:$("cat").value,done:false});
+  $("title").value=""; save(); render(); $("title").focus();
+});
+$("seedBtn").onclick=()=>{
+  const sample=[["Plan top 3 work priorities","Mon","Work"],["30-min run","Tue","Health"],["Pay electricity bill","Wed","Money"],["Review study notes","Thu","Study"],["Book weekend groceries","Fri","Home"],["Call family / friends","Sat","Fun"],["Prep next week in 10 minutes","Sun","Work"]];
+  sample.forEach(([title,day,cat],i)=>tasks.push({id:Date.now()+i,title,day,cat,done:i===0}));
+  showError(""); save(); render();
+};
+$("clearBtn").onclick=()=>{ const before=tasks.length; tasks=tasks.filter(t=>!t.done); if(tasks.length===before) showError("No completed tasks to clear yet."); else showError(""); save(); render(); };
+render();
+</script>
+</body>
+</html>
