@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ConfPlan — One-Day Tech Conference</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#0f1226;color:#f2f3ff}.wrap{max-width:1100px;margin:auto;padding:32px 20px}h1 span{color:#2dd4bf}.sub{color:#a7abd0}.controls{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}input,select{background:#22274a;border:1px solid #323763;color:#fff;border-radius:12px;padding:12px}button{background:#7c6cff;color:#fff;border:0;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}.card{background:#1a1e3a;border:1px solid #323763;border-radius:16px;padding:16px}.tag{background:#7c6cff33;color:#c4b5fd;padding:2px 8px;border-radius:99px;font-size:12px}.warn{color:#fda4af;font-weight:700}.ok{color:#5eead4}.empty{border:1.5px dashed #323763;border-radius:16px;padding:32px;text-align:center;color:#a7abd0}h2{margin-top:36px}.mine{background:#12312e;border:1px solid #2dd4bf55;border-radius:16px;padding:16px}</style></head>
+<body><div class="wrap"><h1>Conf<span>Plan</span></h1><p class="sub">Browse 24 sessions by track, search by speaker or topic, build your personal schedule, and watch capacity warnings.</p>
+<div class="controls"><input id="q" placeholder="Search speaker or topic…" size="32"><select id="track"><option>All tracks</option><option>AI</option><option>Web</option><option>Data</option><option>DevOps</option></select><select id="attendee"></select></div>
+<div id="list" class="grid"></div><h2>My schedule</h2><div id="mine" class="mine"></div></div>
+<script>
+const speakers=["Asha Rao","Ben Lee","Chen Wei","Dana Kim","Eli Fox","Farah Ali","Gopal Nair","Hana Sato","Ivan Petrov","Jaya Menon","Kenji Mori","Lena Fischer"];
+const topics={AI:["LLM Agents in Production","Prompt Design Patterns","Vision Models Today","AI Safety Basics","RAG Systems","Fine-tuning Small Models"],Web:["Modern CSS Layouts","React Performance","Accessible Web Apps","Edge Rendering","WebAssembly Intro","Design Systems"],Data:["Streaming Pipelines","Data Quality Checks","Vector Databases","Analytics Dashboards","Feature Stores","Privacy in Data"],DevOps:["Kubernetes Cost Control","CI/CD That Scales","Observability Basics","Infra as Code","Incident Response","Platform Engineering"]};
+let sessions=[],id=1;
+for(const [track,titles] of Object.entries(topics)) titles.forEach((title,i)=>{const cap=[40,60,80,30,100,50][i];const booked=[38,20,80,12,45,50][i];sessions.push({id:id++,title,track,speaker:speakers[(id*3)%speakers.length],duration:[30,45,60][i%3],capacity:cap,booked,time:`${9+Math.floor((id-1)/4)}:${(id%2)?"00":"30"}`})});
+const attendees=[{name:"Sample: Priya (AI fan)",interests:["AI","Data"]},{name:"Sample: Tom (web dev)",interests:["Web","DevOps"]},{name:"Sample: Mei (data)",interests:["Data","AI"]}];
+let mine=new Set(JSON.parse(localStorage.getItem('confplan.mine')||'[]'));
+const $=x=>document.getElementById(x);
+attendees.forEach((a,i)=>{const o=document.createElement('option');o.value=i;o.textContent=a.name;$('attendee').appendChild(o)});
+function render(){
+ const q=$('q').value.trim().toLowerCase(),tr=$('track').value,att=attendees[$('attendee').value];
+ const list=sessions.filter(s=>(tr==='All tracks'||s.track===tr)&&(!q||s.title.toLowerCase().includes(q)||s.speaker.toLowerCase().includes(q)));
+ $('list').innerHTML=list.length?'':'<div class="empty">No sessions match — try another search.</div>';
+ list.forEach(s=>{const full=s.booked>=s.capacity,near=!full&&s.capacity-s.booked<=5;const d=document.createElement('div');d.className='card';
+ d.innerHTML=`<span class="tag">${s.track}</span> ${att.interests.includes(s.track)?'<span class="tag">★ for you</span>':''}<h3>${s.title}</h3><p>${s.speaker} · ${s.time} · ${s.duration} min</p><p class="${full?'warn':near?'warn':'ok'}">${full?'⚠ Full — capacity reached':near?`⚠ Almost full — ${s.capacity-s.booked} seats left`:`${s.capacity-s.booked} seats left`} (${s.booked}/${s.capacity})</p>`;
+ const b=document.createElement('button');b.textContent=mine.has(s.id)?'Remove from my schedule':'Add to my schedule';b.disabled=full&&!mine.has(s.id);
+ b.onclick=()=>{mine.has(s.id)?mine.delete(s.id):mine.add(s.id);localStorage.setItem('confplan.mine',JSON.stringify([...mine]));render()};d.appendChild(b);$('list').appendChild(d)});
+ const chosen=sessions.filter(s=>mine.has(s.id));
+ $('mine').innerHTML=chosen.length?chosen.map(s=>`<p>🕘 ${s.time} — <b>${s.title}</b> (${s.speaker}, ${s.duration} min)</p>`).join(''):'Nothing yet — add a session above to build your day.';
+}
+['q','track','attendee'].forEach(i=>$(i).addEventListener('input',render));render();
+</script></body></html>
