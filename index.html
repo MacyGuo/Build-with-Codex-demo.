@@ -23,6 +23,8 @@
   #error{display:none;margin-top:12px;background:#fb718522;border:1px solid var(--danger);color:#fecdd3;padding:10px 14px;border-radius:12px}
   .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:20px}
   .day{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px}
+  .day.today{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2),0 12px 32px #0005}
+  .today-badge{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--accent2);color:#06231f;border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
   .day h3{margin:0 0 4px}.day .hint{color:var(--muted);font-size:13px;margin-bottom:12px}
   .empty{border:1.5px dashed var(--border);border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-size:14px}
   .task{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px}
@@ -51,7 +53,7 @@
     <div class="bar" aria-hidden="true"><i id="barFill" style="width:0%"></i></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap;gap:10px">
       <span style="color:var(--muted);font-size:14px">Data is saved in your browser (localStorage) — refresh and it stays.</span>
-      <span><button class="ghost" id="seedBtn" type="button">Load sample week</button> <button class="ghost" id="clearBtn" type="button">Clear done</button></span>
+      <span><button class="ghost" id="seedBtn" type="button">Load sample week</button> <button class="ghost" id="copyBtn" type="button">Copy week as Markdown</button> <button class="ghost" id="clearBtn" type="button">Clear done</button></span>
     </div>
   </section>
 
@@ -60,6 +62,22 @@
 </div>
 <script>
 const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+/* core:start -- pure helpers, covered by tests/weekease.test.mjs */
+function todayName(date){ return DAYS[(date.getDay()+6)%7]; } // JS: Sun=0 -> Mon-first index
+function weekToMarkdown(tasks){
+  const lines=["# My week (WeekEase)",""];
+  DAYS.forEach(day=>{
+    lines.push("## "+day);
+    const list=tasks.filter(t=>t.day===day);
+    if(!list.length) lines.push("- _(clear day)_");
+    list.forEach(t=>lines.push("- ["+(t.done?"x":" ")+"] "+String(t.title).replace(/\s+/g," ").trim()+" ("+t.cat+")"));
+    lines.push("");
+  });
+  const done=tasks.filter(t=>t.done).length;
+  lines.push("_"+done+" of "+tasks.length+" done._");
+  return lines.join("\n");
+}
+/* core:end */
 const KEY="weekease.tasks.v1";
 let tasks=[];
 try{ tasks=JSON.parse(localStorage.getItem(KEY))||[]; if(!Array.isArray(tasks)) tasks=[]; }
@@ -71,8 +89,8 @@ function render(){
   const wrap=$("days"); wrap.innerHTML="";
   DAYS.forEach(day=>{
     const list=tasks.filter(t=>t.day===day);
-    const sec=document.createElement("section"); sec.className="day";
-    sec.innerHTML=`<h3>${day}</h3><div class="hint">${list.length?list.filter(t=>t.done).length+" of "+list.length+" done":"Nothing planned yet"}</div>`;
+    const sec=document.createElement("section"); sec.className="day"+(day===todayName(new Date())?" today":"");
+    sec.innerHTML=`<h3>${day}${day===todayName(new Date())?'<span class="today-badge">Today</span>':""}</h3><div class="hint">${list.length?list.filter(t=>t.done).length+" of "+list.length+" done":"Nothing planned yet"}</div>`;
     if(!list.length){ const e=document.createElement("div"); e.className="empty"; e.textContent="☀️ Clear day — add one small thing above."; sec.appendChild(e); }
     list.forEach(t=>{
       const row=document.createElement("div"); row.className="task"+(t.done?" done":"");
@@ -106,6 +124,18 @@ $("seedBtn").onclick=()=>{
   showError(""); save(); render();
 };
 $("clearBtn").onclick=()=>{ const before=tasks.length; tasks=tasks.filter(t=>!t.done); if(tasks.length===before) showError("No completed tasks to clear yet."); else showError(""); save(); render(); };
+$("copyBtn").onclick=async()=>{
+  if(!tasks.length){ showError("Nothing to copy yet — add a task or load the sample week first."); return; }
+  const md=weekToMarkdown(tasks);
+  try{ await navigator.clipboard.writeText(md); showError(""); $("copyBtn").textContent="Copied ✓"; }
+  catch(e){
+    const ta=document.createElement("textarea"); ta.value=md; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove();
+    $("copyBtn").textContent="Copied ✓";
+  }
+  setTimeout(()=>$("copyBtn").textContent="Copy week as Markdown",1800);
+};
+$("day").value=todayName(new Date()); // default new tasks to today
 render();
 </script>
 </body>

@@ -13,6 +13,8 @@ WeekEase fixes that with one repeated action — **drop each task onto its day, 
 - **Data persists** in `localStorage`, so tasks survive a refresh.
 - **Empty states**: a clear day shows a friendly “Clear day” placeholder instead of a blank box.
 - **Wrong-input handling**: empty or too-short titles show a helpful inline error instead of silently failing; storage failures are reported too.
+- **Today is highlighted** (and new tasks default to today), so the morning glance lands in the right place.
+- **Copy week as Markdown**: one click turns the week into a checklist you can paste into notes, issues, or chat.
 - Extras: “Load sample week” to see it populated instantly, “Clear done” to tidy up, per-task delete.
 
 ## How to run
@@ -23,7 +25,15 @@ No build step, no dependencies.
 2. Open `index.html` in any modern browser — that's it.
    (Optional: serve it with `python3 -m http.server 8000` and visit `http://localhost:8000`.)
 
-Try it: click **Load sample week**, tick a task, refresh the page — your progress is still there.
+Try it: click **Load sample week**, tick a task, refresh the page — your progress is still there. Then **Copy week as Markdown** and paste it anywhere.
+
+## Tests
+
+The pure helpers (`todayName`, `weekToMarkdown`) are covered by a dependency-free Node test that extracts them from `index.html`:
+
+```bash
+node tests/weekease.test.mjs
+```
 
 ## One design choice
 
